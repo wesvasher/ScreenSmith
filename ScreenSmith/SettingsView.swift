@@ -395,6 +395,8 @@ struct DisplaySettingsView: View {
     @State private var customFieldText = DisplayIcon.defaultCustom
     @FocusState private var customFieldFocused: Bool
     @Namespace private var selectionNamespace
+    @ObservedObject private var layoutStore = SnapLayoutStore.shared
+    @State private var snapLayout = SnapLayout()
 
     var body: some View {
         VStack(spacing: 0) {
@@ -441,6 +443,10 @@ struct DisplaySettingsView: View {
                             }
                         }
                     }
+
+                    section("Window Snapping") {
+                        SnapTilesSection(displayID: displayID, layout: $snapLayout)
+                    }
                 }
                 .padding(28)
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -458,6 +464,8 @@ struct DisplaySettingsView: View {
             .padding(12)
         }
         .onAppear(perform: load)
+        // Rotating between landscape and portrait switches to that orientation's tiles.
+        .onChange(of: snapLayoutKey) { _, key in snapLayout = layoutStore.layout(forKey: key) }
         .alert("Couldn't make this the main display", isPresented: $mainDisplayFailed) {
             Button("OK", role: .cancel) {}
         } message: {
@@ -608,13 +616,17 @@ struct DisplaySettingsView: View {
 
     private var hasChanges: Bool {
         trimmedNickname != (manager.customName(for: displayID) ?? "") || icon != manager.icon(for: displayID)
+            || snapLayout != layoutStore.layout(forKey: snapLayoutKey)
     }
+
+    private var snapLayoutKey: String { SnapLayoutStore.key(for: displayID) }
 
     private func load() {
         nickname = manager.customName(for: displayID) ?? ""
         icon = manager.icon(for: displayID)
         customEmoji = DisplayIcon.builtIns.contains(icon) ? DisplayIcon.defaultCustom : icon
         customFieldText = customEmoji
+        snapLayout = layoutStore.layout(forKey: snapLayoutKey)
     }
 
     private func apply() {
@@ -626,6 +638,12 @@ struct DisplaySettingsView: View {
         }
         nickname = trimmedNickname
         manager.setIcon(icon, for: displayID)
+        if snapLayout != layoutStore.layout(forKey: snapLayoutKey) {
+            layoutStore.save(snapLayout, forKey: snapLayoutKey)
+            if !snapLayout.tiles.isEmpty && !WindowSnapper.shared.isTrusted {
+                WindowSnapper.shared.requestPermission(openingSettings: false)
+            }
+        }
     }
 
     private func section<Content: View>(_ title: String, @ViewBuilder content: () -> Content) -> some View {

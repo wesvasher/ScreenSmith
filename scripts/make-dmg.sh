@@ -66,6 +66,8 @@ if [ "${1:-}" = "--publish" ]; then
 3. Open ScreenSmith. macOS will say it can't verify the app, because it isn't notarized by Apple.
 4. Go to **System Settings › Privacy & Security**, scroll down, and click **Open Anyway** next to ScreenSmith.
 
+Window snapping also needs ScreenSmith allowed in **System Settings › Privacy & Security › Accessibility**. If snapping stops after an update, remove ScreenSmith from that list with the **–** button, then add it again.
+
 ScreenSmith lives in the menu bar (the display icon); it has no Dock icon. Requires macOS 26.1 or later.
 EOF
 )"

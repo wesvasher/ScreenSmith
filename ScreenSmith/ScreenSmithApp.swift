@@ -9,8 +9,12 @@ struct ScreenSmithApp: App {
     @Environment(\.openWindow) private var openWindow
 
     init() {
+        // First, so everything after it sees the imported settings.
+        SandboxMigration.importSettings()
         RefreshFilter.migrateLegacySetting()
         AppAppearance.applyStored()
+        // Once the app has finished launching.
+        DispatchQueue.main.async { WindowSnapper.shared.start() }
     }
 
     var body: some Scene {

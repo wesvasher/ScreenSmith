@@ -78,6 +78,10 @@ class DisplayManager: ObservableObject {
     /// Display IDs can change across reboots and reconnects, so names are stored
     /// against the monitor's hardware identity instead.
     func persistentKey(for displayID: CGDirectDisplayID) -> String {
+        Self.persistentKey(for: displayID)
+    }
+
+    static func persistentKey(for displayID: CGDirectDisplayID) -> String {
         let vendor = CGDisplayVendorNumber(displayID)
         let model = CGDisplayModelNumber(displayID)
         let serial = CGDisplaySerialNumber(displayID)
