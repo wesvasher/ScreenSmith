@@ -11,7 +11,8 @@ macOS menu bar app (no Dock icon, `LSUIElement`) for switching display resolutio
 - `Presets.swift`: preset model, storage, capture and apply.
 - `Rotation.swift`: rotation through the private MonitorPanel framework.
 - `SnapTiles.swift`: snap tile model, no-overlap rules, storage.
-- `SnapTileEditor.swift`: the Window Snapping section of a display's page, where tiles are drawn.
+- `SnapTileEditor.swift`: the Window Snapping section of a display's page: layouts, and the editor where tiles are drawn.
+- `SnapLayoutPreview.swift`: the small layout pictures in the menu.
 - `WindowSnapper.swift`: watches for Shift-drags, shows the tiles on screen, resizes the dropped window.
 - `SandboxMigration.swift`: one-time import of settings from the old sandbox container.
 
@@ -42,6 +43,7 @@ No test target.
 - **The custom emoji field** must be a real, full-size text field: the system emoji picker types into the focused field, and a 1×1 hidden field didn't work. It's kept at 0.02 opacity with the emoji drawn on top, so its cursor never shows.
 - **Edits:** on the Settings display and preset pages, edits are drafts until Apply Changes. Resolution, rotation and main-display changes on a display's page apply immediately.
 - **Snap tiles** are whole units on a 9600×9600 grid (dragging uses 48 larger steps; the width and height fields reach every point) over the display's usable area (no menu bar or Dock), so "touching but not overlapping" is exact and layouts survive resolution changes. Portrait has its own layout.
+- **Layouts:** each display (and orientation) has named layouts; the menu picks the active one, which replaced the menu's rotation options (rotation is still on the Settings page). Apply Changes saves the layouts but never the active choice, so it can't undo a pick made from the menu. 1.03's single layout is read from `ScreenSmithSnapLayouts` and left there.
 - **Tiles that share an edge resize together**, like a divider, from both the size fields and the mouse; Option-dragging an edge resizes one tile alone.
 - **Window drags** are detected by the window moving without changing size, not by finding its title bar, which varies by app.
 - **The event tap** is listen-only and runs only while there are tiles and Accessibility is allowed. Accessibility is tied to the code signature, so ad-hoc release builds will probably need it granted again after each update.

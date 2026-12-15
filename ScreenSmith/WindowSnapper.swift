@@ -65,7 +65,7 @@ final class WindowSnapper: ObservableObject {
     func start() {
         guard layoutObserver == nil else { return }
         // @Published sends before the value changes, so wait a turn before reading it.
-        layoutObserver = SnapLayoutStore.shared.$layouts
+        layoutObserver = SnapLayoutStore.shared.$displays
             .receive(on: DispatchQueue.main)
             .sink { [weak self] _ in self?.update() }
     }
@@ -185,8 +185,8 @@ final class WindowSnapper: ObservableObject {
 
     private func target(at point: CGPoint) -> Target? {
         guard let displayID = DisplayArea.display(at: point) else { return nil }
-        let layout = SnapLayoutStore.shared.layout(forKey: SnapLayoutStore.key(for: displayID))
-        guard !layout.tiles.isEmpty else { return nil }
+        guard let layout = SnapLayoutStore.shared.activeLayout(forKey: SnapLayoutStore.key(for: displayID)),
+              !layout.tiles.isEmpty else { return nil }
         let usable = DisplayArea.usable(on: displayID)
         return Target(displayID: displayID, layout: layout,
                       tile: layout.tiles.first { $0.frame(in: usable).contains(point) })

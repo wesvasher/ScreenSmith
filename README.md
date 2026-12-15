@@ -11,9 +11,9 @@
 - **Every resolution, one click away:** switch any display between all of its Retina (HiDPI) and standard resolutions and refresh rates from the menu bar.
 - **Native resolution, clearly marked:** see each panel's true native resolution and which modes are pixel-perfect (1:1 or Retina 2×).
 - **MacBook Pro notch support:** on notched MacBooks, modes are split into full-panel (around the notch) and below-notch resolutions.
-- **Display rotation:** rotate any display to 90°, 180° or 270°.
+- **Display rotation:** rotate any display to 90°, 180° or 270° from its Settings page.
 - **Presets:** save the resolution and rotation of all your monitors and restore the whole setup in one click, for example when docking a laptop.
-- **Window snapping:** draw your own tiles on a picture of each display, then hold Shift while dragging a window and drop it on a tile. Set exact sizes and the gap between windows.
+- **Window snapping:** draw your own tiles on a picture of each display, then hold Shift while dragging a window and drop it on a tile. Set exact sizes and the gap between windows, and keep several named layouts per display to switch between from the menu.
 - **Main display switching:** move the menu bar to any monitor without dragging it in System Settings.
 - **Refresh rate filter:** hide modes below a refresh rate you choose, such as 60Hz or 120Hz.
 - **Display details:** model, native resolution, size, max refresh rate, HDR support and serial number for each screen.

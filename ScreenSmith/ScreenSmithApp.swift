@@ -5,6 +5,7 @@ struct ScreenSmithApp: App {
     @StateObject private var manager = DisplayManager()
     @StateObject private var settingsNavigation = SettingsNavigation()
     @StateObject private var presetStore = PresetStore()
+    @ObservedObject private var layoutStore = SnapLayoutStore.shared
     @AppStorage(RefreshFilter.key) private var minimumRefreshRate = 0
     @Environment(\.openWindow) private var openWindow
 
@@ -49,16 +50,27 @@ struct ScreenSmithApp: App {
                             .labelStyle(.titleAndIcon)
                     }
 
-                    if manager.canRotate(displayID) {
-                        let currentRotation = manager.rotation(for: displayID)
-                        Section("Rotation") {
-                            ForEach(DisplayRotation.options, id: \.self) { degrees in
-                                let title = DisplayRotation.title(for: degrees)
-                                Button(degrees == currentRotation ? "✓ \(title)" : title) {
-                                    manager.setRotation(degrees, for: displayID)
+                    // Rotation is on the display's Settings page.
+                    let layoutKey = SnapLayoutStore.key(for: displayID)
+                    if let saved = layoutStore.displays[layoutKey] {
+                        let activeID = saved.active?.id
+                        Section("Snap Layout") {
+                            ForEach(saved.layouts) { layout in
+                                Button {
+                                    layoutStore.setActive(layout.id, forKey: layoutKey)
+                                } label: {
+                                    Label {
+                                        Text(layout.id == activeID ? "✓ \(layout.displayName)" : layout.displayName)
+                                    } icon: {
+                                        Image(nsImage: SnapLayoutPreview.image(of: layout, on: displayID))
+                                    }
+                                    .labelStyle(.titleAndIcon)
                                 }
                             }
                         }
+                    }
+                    Button("Edit Snap Layouts...") {
+                        openSettings(.display(displayID))
                     }
                 } label: {
                     if let cur = current {

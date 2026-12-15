@@ -38,24 +38,35 @@ struct SnapTile: Codable, Identifiable, Hashable {
     }
 }
 
-struct SnapLayout: Codable, Equatable {
+struct SnapLayout: Codable, Equatable, Identifiable {
     static let gapRange = 0.0...40.0
 
+    var id = UUID()
+    var name: String
     var tiles: [SnapTile]
     /// Points around snapped windows.
     var gap: Double
 
-    init(tiles: [SnapTile] = [], gap: Double = 8) {
+    init(name: String = "", tiles: [SnapTile] = [], gap: Double = 8) {
+        self.name = name
         self.tiles = tiles
         self.gap = gap
     }
 
+    var displayName: String {
+        let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        return trimmed.isEmpty ? "Untitled Layout" : trimmed
+    }
+
     private enum CodingKeys: String, CodingKey {
-        case tiles, gap, grid
+        case id, name, tiles, gap, grid
     }
 
     init(from decoder: Decoder) throws {
         let values = try decoder.container(keyedBy: CodingKeys.self)
+        // 1.03 had one unnamed layout per display.
+        id = try values.decodeIfPresent(UUID.self, forKey: .id) ?? UUID()
+        name = try values.decodeIfPresent(String.self, forKey: .name) ?? ""
         tiles = try values.decode([SnapTile].self, forKey: .tiles)
         gap = try values.decode(Double.self, forKey: .gap)
         // The first layouts were on a 48-unit grid and didn't record it.
@@ -67,6 +78,8 @@ struct SnapLayout: Codable, Equatable {
 
     func encode(to encoder: Encoder) throws {
         var values = encoder.container(keyedBy: CodingKeys.self)
+        try values.encode(id, forKey: .id)
+        try values.encode(name, forKey: .name)
         try values.encode(tiles, forKey: .tiles)
         try values.encode(gap, forKey: .gap)
         try values.encode(SnapTile.grid, forKey: .grid)
@@ -222,38 +235,95 @@ private extension SnapTile {
     }
 }
 
+/// A display's layouts, and the one windows snap to.
+struct DisplaySnapLayouts: Codable, Equatable {
+    var layouts: [SnapLayout]
+    var activeID: UUID?
+
+    /// A display that has never been set up starts with one empty layout. Its ID is fixed so that until it's
+    /// saved, every look at it sees the same layout.
+    static func starting() -> DisplaySnapLayouts {
+        var layout = SnapLayout(name: "Layout 1")
+        layout.id = UUID(uuid: (0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1))
+        return DisplaySnapLayouts(layouts: [layout])
+    }
+
+    /// The layout windows snap to: the chosen one, or the first if that's been removed.
+    var active: SnapLayout? {
+        layouts.first { $0.id == activeID } ?? layouts.first
+    }
+
+    /// A name for a new layout that isn't taken yet.
+    var nextName: String {
+        let names = Set(layouts.map(\.displayName))
+        return ((layouts.count + 1)...).lazy.map { "Layout \($0)" }.first { !names.contains($0) }!
+    }
+}
+
 /// Saved tile layouts, persisted as JSON in `UserDefaults`.
 final class SnapLayoutStore: ObservableObject {
     static let shared = SnapLayoutStore()
 
     /// Keyed by `key(for:)`.
-    @Published private(set) var layouts: [String: SnapLayout] = [:]
+    @Published private(set) var displays: [String: DisplaySnapLayouts] = [:]
 
-    private let layoutsKey = "ScreenSmithSnapLayouts"
+    private let storageKey = "ScreenSmithSnapLayoutSets"
+    /// Where 1.03 kept its single layout per display. Left in place, so going back to 1.03 still works.
+    private let legacyKey = "ScreenSmithSnapLayouts"
 
     private init() {
-        if let data = UserDefaults.standard.data(forKey: layoutsKey),
-           let saved = try? JSONDecoder().decode([String: SnapLayout].self, from: data) {
-            layouts = saved
+        let defaults = UserDefaults.standard
+        if let data = defaults.data(forKey: storageKey),
+           let saved = try? JSONDecoder().decode([String: DisplaySnapLayouts].self, from: data) {
+            displays = saved
+        } else if let data = defaults.data(forKey: legacyKey),
+                  let saved = try? JSONDecoder().decode([String: SnapLayout].self, from: data) {
+            displays = saved.mapValues { layout in
+                var named = layout
+                named.name = "Layout 1"
+                return DisplaySnapLayouts(layouts: [named], activeID: named.id)
+            }
+            persist()
         }
     }
 
-    /// The display's hardware key, with a separate layout for portrait since landscape tiles rarely suit it.
+    /// The display's hardware key, with separate layouts for portrait since landscape tiles rarely suit it.
     static func key(for displayID: CGDirectDisplayID) -> String {
         let bounds = CGDisplayBounds(displayID)
         return DisplayManager.persistentKey(for: displayID) + (bounds.height > bounds.width ? "-portrait" : "")
     }
 
-    var hasTiles: Bool { layouts.values.contains { !$0.tiles.isEmpty } }
+    /// Whether any display's active layout has tiles, so there's something to snap to.
+    var hasTiles: Bool { displays.values.contains { !($0.active?.tiles.isEmpty ?? true) } }
 
-    func layout(forKey key: String) -> SnapLayout {
-        layouts[key] ?? SnapLayout()
+    func layouts(forKey key: String) -> DisplaySnapLayouts {
+        displays[key] ?? .starting()
     }
 
-    func save(_ layout: SnapLayout, forKey key: String) {
-        layouts[key] = layout
-        if let data = try? JSONEncoder().encode(layouts) {
-            UserDefaults.standard.set(data, forKey: layoutsKey)
+    func activeLayout(forKey key: String) -> SnapLayout? {
+        displays[key]?.active
+    }
+
+    /// Saves the display's layouts. The active layout is chosen from the menu, so it isn't part of an edit:
+    /// it stays unless it was removed.
+    func saveLayouts(_ layouts: [SnapLayout], forKey key: String) {
+        var saved = self.layouts(forKey: key)
+        saved.layouts = layouts
+        if !layouts.contains(where: { $0.id == saved.activeID }) { saved.activeID = layouts.first?.id }
+        displays[key] = saved
+        persist()
+    }
+
+    func setActive(_ id: UUID, forKey key: String) {
+        guard var saved = displays[key], saved.layouts.contains(where: { $0.id == id }) else { return }
+        saved.activeID = id
+        displays[key] = saved
+        persist()
+    }
+
+    private func persist() {
+        if let data = try? JSONEncoder().encode(displays) {
+            UserDefaults.standard.set(data, forKey: storageKey)
         }
     }
 }

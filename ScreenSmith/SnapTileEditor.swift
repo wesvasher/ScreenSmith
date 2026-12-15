@@ -244,7 +244,74 @@ struct SnapTileEditor: View {
     }
 }
 
-/// The Window Snapping part of a display's page: the editor, the gap setting and the permission notice.
+/// The Window Snapping part of a display's page: choosing, adding, renaming and removing layouts, above the
+/// editor for the chosen one.
+struct SnapLayoutsSection: View {
+    let displayID: CGDirectDisplayID
+    @Binding var layouts: [SnapLayout]
+    @Binding var editedID: UUID?
+    /// The saved active layout, which the menu changes.
+    let activeID: UUID?
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack(spacing: 8) {
+                Picker("Layout", selection: $editedID) {
+                    ForEach(layouts) { layout in
+                        Text(layout.id == activeID ? "\(layout.displayName) (in use)" : layout.displayName)
+                            .tag(Optional(layout.id))
+                    }
+                }
+                .labelsHidden()
+                .fixedSize()
+                .help("The layout to edit. Choose the one windows snap to from the ScreenSmith menu.")
+
+                if let index {
+                    TextField("Layout name", text: $layouts[index].name, prompt: Text("Untitled Layout"))
+                        .labelsHidden()
+                        .textFieldStyle(.roundedBorder)
+                        .frame(maxWidth: 220)
+                        .help("Rename this layout")
+                }
+                Spacer(minLength: 0)
+                Button(action: add) { Image(systemName: "plus").frame(width: 12, height: 14) }
+                    .accessibilityLabel("Add Layout")
+                    .help("Add a layout")
+                Button(action: remove) { Image(systemName: "minus").frame(width: 12, height: 14) }
+                    .accessibilityLabel("Remove Layout")
+                    .disabled(layouts.count < 2)
+                    .help(layouts.count < 2 ? "A display keeps at least one layout" : "Remove this layout")
+            }
+
+            if let index {
+                SnapTilesSection(displayID: displayID, layout: $layouts[index])
+                    // Start fresh for each layout, so a selected tile doesn't carry over.
+                    .id(layouts[index].id)
+            }
+        }
+        .onChange(of: layouts.map(\.id)) { _, ids in
+            if editedID.map({ !ids.contains($0) }) ?? true { editedID = ids.first }
+        }
+    }
+
+    private var index: Int? {
+        layouts.firstIndex { $0.id == editedID } ?? (layouts.isEmpty ? nil : 0)
+    }
+
+    private func add() {
+        let layout = SnapLayout(name: DisplaySnapLayouts(layouts: layouts).nextName)
+        layouts.append(layout)
+        editedID = layout.id
+    }
+
+    private func remove() {
+        guard let index, layouts.count > 1 else { return }
+        layouts.remove(at: index)
+        editedID = layouts[min(index, layouts.count - 1)].id
+    }
+}
+
+/// One layout's editor, gap setting and permission notice.
 struct SnapTilesSection: View {
     @ObservedObject private var snapper = WindowSnapper.shared
     let displayID: CGDirectDisplayID
